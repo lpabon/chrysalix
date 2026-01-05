@@ -62,20 +62,23 @@ i32 cx_msg_init(void) {
     return (0);
 }
 
-i32 cx_msg_send(ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
+/**
+ * Send a message to a process and wait for a reply
+ */
+i32 cx_msg_send(i32 pid, struct msg *msg, u32 flags, _UNUSED_ i32 tm) {
     PCB_t *srv_pcb;
 
     /*
      * Check if the message is to ourselves
      */
     msg->msg_source = cx_getpid();
-    if ((i32) nd == msg->msg_source)
+    if ((i32) pid == msg->msg_source)
         return (-EFAULT);
 
     /*
      * Get PCB of the server
      */
-    srv_pcb = cx_get_pcb((i32) nd);
+    srv_pcb = cx_get_pcb(pid);
     if (NULL == srv_pcb)
         return (-ESRCH);
 
@@ -103,7 +106,9 @@ i32 cx_msg_send(ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
     /*
      * Wait for response
      */
-    cx_thread_set_state_pcb(cx_get_current_pcb(), TH_MSG_REPLY);
+    if (flags & CX_MSG_WAIT_FOR_REPLY) {
+        cx_thread_set_state_pcb(cx_get_current_pcb(), TH_MSG_REPLY);
+    } 
     cx_yield();
 
     /*
@@ -112,7 +117,7 @@ i32 cx_msg_send(ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
     return (0);
 }
 
-i32 cx_msg_recv(_UNUSED_ ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
+i32 cx_msg_recv(struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
     PCB_t *current_pcb;
 
     /*
@@ -139,7 +144,7 @@ i32 cx_msg_recv(_UNUSED_ ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ 
 }
 
 
-i32 cx_msg_reply(_UNUSED_ ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
+i32 cx_msg_reply(struct msg *msg, _UNUSED_ u32 flags, _UNUSED_ i32 tm) {
     PCB_t *current_pcb;
 
     /*
@@ -172,13 +177,21 @@ i32 cx_msg_reply(_UNUSED_ ND_t nd, struct msg *msg, _UNUSED_ u32 flags, _UNUSED_
 
 static i32 do_msg(i32 argc, char **argv) {
     struct msg msg;
+    char retbuf[128];
 
     printf(" - - Msg test [WORKER] - - \n");
-    for (argc--; argc >= 0; argc--) {
+    for (argc--; argc > 0; argc--) {
         msg.msg_source = cx_getpid();
         msg.msg = (void *) argv[argc];
-        msg.msg_tag = 1;
-        cx_msg_send(msgprintpid, &msg, 0, 0);
+        msg.msg_len = cx_strnlen(argv[argc], 1000);
+        msg.reply = (void *) retbuf;
+        msg.reply_len = sizeof(retbuf);
+
+        cx_msg_send(msgprintpid, &msg, CX_MSG_FLAG_NONE, 0);
+        printf("Pid: %d | Sent message: %s\n", cx_getpid(), (char *) msg.msg);
+
+        cx_msg_reply(&msg, CX_MSG_FLAG_NONE, 0);
+        printf("Pid: %d | <-- [%s]\n", cx_getpid(),  msg.reply);
     }
 
 
@@ -187,15 +200,14 @@ static i32 do_msg(i32 argc, char **argv) {
 
 static void msg_print_server(_UNUSED_ i32 arg) {
     struct msg msg;
-    i32 pid;
 
-    pid = cx_getpid();
     while (1) {
-        if (0 <= cx_msg_recv(pid, &msg, 0, -1)) {
-            printf("..%s..\n", (char *) msg.msg);
-            cx_msg_reply(msg.msg_source, &msg, 0, 0);
+        if (0 <= cx_msg_recv(&msg, 0, -1)) {
+            printf("Pid: %d | --> [%s]\n", cx_getpid(), (char *) msg.msg);
+            cx_snprintf((char *) msg.reply, msg.reply_len,
+                     "Got %d bytes", msg.msg_len);
+            cx_msg_reply(&msg, 0, 0);
         }
-
     }
 
 }

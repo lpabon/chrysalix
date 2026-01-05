@@ -41,10 +41,10 @@ void *cx_memcpy(void *dest, const void *src, i32 count);
 void *cx_memset(void *dest, int ch, i32 count);
 void cx_llprintf(const char *fmt, ...);
 void cx_printf(const char *fmt, ...);
-void cx_sprintf(char *buf, const char *fmt, ...);
+int cx_snprintf(char *buf, i32 len, const char *fmt, ...);
 void cx_fprintf(fd_t stream, const char *fmt, ...);
 void cx_vfprintf(fd_t stream, const char *fmt, va_list args);
-i32 cx_vsprintf(char *buf, const char *fmt, va_list args);
+i32 cx_vsnprintf(char *buf, i32 len, const char *fmt, va_list args);
 int prex_atoi(const char *s);
 
 
@@ -58,9 +58,9 @@ int prex_atoi(const char *s);
 #define memset cx_memset
 #define llprintf cx_llprintf
 #define printf cx_printf
-#define sprintf cx_sprintf
+#define snprintf cx_snprintf
 #define fprintf cx_fprintf
-#define vsprintf cx_vsprintf
+#define vsnprintf cx_vsnprintf
 #define atoi prex_atoi
 
 #endif /* _CX_STRING_H */

@@ -30,18 +30,29 @@
 #ifndef _CX_MSG_H
 #define _CX_MSG_H
 
-typedef i32  ND_t;
+/**
+ * Flags for message passing functions
+ */
+#define CX_MSG_FLAG_NONE        0x0
+#define CX_MSG_WAIT_FOR_REPLY   (1 << 0)
 
 struct msg
 {
-    ND_t        msg_source;
-    void       *msg;
-    i32      msg_tag;
+    i32  msg_source;
+    i32  msg_tag;
+
+    // Points to the message data
+    void *msg;
+    i32   msg_len;
+
+    // Must be allocated by the caller of cx_msg_send() to receive the reply
+    void *reply;
+    i32   reply_len; 
 };
 
 
-i32 cx_msg_send(ND_t nd, struct msg *msg, u32 flags, i32 tm); 
-i32 cx_msg_recv(ND_t nd, struct msg *msg, u32 flags, i32 tm); 
-i32 cx_msg_reply(ND_t nd, struct msg *msg, u32 flags, i32 tm);
+i32 cx_msg_send(i32 pid, struct msg *msg, u32 flags, i32 tm); 
+i32 cx_msg_recv(struct msg *msg, u32 flags, i32 tm); 
+i32 cx_msg_reply(struct msg *msg, u32 flags, i32 tm);
 
 #endif /* _CX_MSG_H */

@@ -177,7 +177,7 @@ i32 cx_drv_reg(drv_t minor, const Driver_t * drv_entry) {
      */
     strncpy(dd->d_name, drv_entry->d_name, ARCH_MAX_DRIVER_NAME);
     dd->d_name[ARCH_MAX_DRIVER_NAME] = '\0';
-    sprintf(minor_str, "%d", minor);
+    snprintf(minor_str, sizeof(minor_str), "%d", minor);
     strncat(dd->d_name, minor_str, ARCH_MAX_DRVNAME_MINORNUMBER);
 
     /*

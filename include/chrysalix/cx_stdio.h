@@ -48,10 +48,10 @@ cx_vfprintf(fd_t stream, const char *fmt, va_list args);
 void
 printf(const char *fmt, ...);
 i32
-cx_vsprintf(char *buf, const char *fmt, va_list args);
+cx_vsnprintf(char *buf, i32 len, const char *fmt, va_list args);
 char *
 strncat(char *dest, const char *src, i32 count);
-void
-sprintf(char *buf, const char *fmt, ...);
+int
+snprintf(char *buf, i32 len, const char *fmt, ...);
 
 #endif /* _CX_STDIO_H */

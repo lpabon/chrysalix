@@ -57,12 +57,14 @@ void cx_printf(const char *fmt, ...) {
 
 }
 
-void cx_sprintf(char *buf, const char *fmt, ...) {
+int cx_snprintf(char *buf, i32 len, const char *fmt, ...) {
     va_list args;
+    int ret;
 
     va_start(args, fmt);
-    cx_vsprintf(buf, fmt, args);
+    ret = cx_vsnprintf(buf, len, fmt, args);
     va_end(args);
+    return ret;
 }
 
 void cx_fprintf(fd_t stream, const char *fmt, ...) {
@@ -76,7 +78,7 @@ void cx_fprintf(fd_t stream, const char *fmt, ...) {
 void cx_vfprintf(fd_t stream, const char *fmt, va_list args) {
     i32 retval;
 
-    retval = cx_vsprintf(cx_print_buf, fmt, args);
+    retval = cx_vsnprintf(cx_print_buf, CX_PRINT_BUF_SIZE, fmt, args);
     if (0 < retval)
         cx_writetm(stream, cx_print_buf, retval, -1);
 }
@@ -153,16 +155,22 @@ int prex_atoi(const char *s) {
     return i;
 }
 
-i32 cx_vsprintf(char *buf, const char *fmt, va_list args) {
+i32 cx_vsnprintf(char *buf, i32 len, const char *fmt, va_list args) {
     char *p, *str;
     const char *digits = "0123456789abcdef";
     char pad, tmp[16];
     i32 width, base, sign, i;
     long num;
+    i32 written = 0; /* total chars that would have been written */
+    i32 avail = (len > 0) ? (len - 1) : 0; /* space for chars excluding NUL */
 
     for (p = buf; *fmt; fmt++) {
         if (*fmt != '%') {
-            *p++ = *fmt;
+            if (avail > 0) {
+                *p++ = *fmt;
+                avail--;
+            }
+            written++;
             continue;
         }
         /*
@@ -185,14 +193,24 @@ i32 cx_vsprintf(char *buf, const char *fmt, va_list args) {
         sign = 0;
         switch (*fmt) {
         case 'c':
-            *p++ = (unsigned char) va_arg(args, int);
+            if (avail > 0) {
+                *p++ = (unsigned char) va_arg(args, int);
+                avail--;
+            } else {
+                (void)va_arg(args, int);
+            }
+            written++;
             continue;
         case 's':
             str = va_arg(args, char *);
             if (str == NULL)
                 str = "<NULL>";
             for (; *str; str++) {
-                *p++ = *str;
+                if (avail > 0) {
+                    *p++ = *str;
+                    avail--;
+                }
+                written++;
             }
             continue;
         case 'X':
@@ -220,11 +238,22 @@ i32 cx_vsprintf(char *buf, const char *fmt, va_list args) {
             while (num != 0)
                 tmp[i++] = digits[prex_divide(&num, base)];
         width -= i;
-        while (width-- > 0)
-            *p++ = pad;
-        while (i-- > 0)
-            *p++ = tmp[i];
+        while (width-- > 0) {
+            if (avail > 0) {
+                *p++ = pad;
+                avail--;
+            }
+            written++;
+        }
+        while (i-- > 0) {
+            if (avail > 0) {
+                *p++ = tmp[i];
+                avail--;
+            }
+            written++;
+        }
     }
-    *p = '\0';
-    return (p - buf);
+    if (len > 0)
+        *p = '\0';
+    return written;
 }
